@@ -26,6 +26,9 @@ class OpenAIProvider(BaseProvider):
     default_base_url = "https://api.openai.com/v1"
     capabilities = ProviderCapabilities(streaming=True, tool_calling=True, json_mode=True, list_models=True)
     suggested_models: list[str] = []  # discovered via /models
+    # OpenAI's own API accepts max_completion_tokens for every chat model and reasoning models
+    # reject max_tokens. Compatible servers (Groq, vLLM, Azure on older API versions) may not.
+    prefer_max_completion_tokens = True
 
     # -- hooks for subclasses -------------------------------------------------
     def _headers(self) -> dict[str, str]:
@@ -46,7 +49,7 @@ class OpenAIProvider(BaseProvider):
             messages.append({"role": "system", "content": request.system})
         messages += [{"role": m.role, "content": m.content} for m in request.messages]
         payload: dict[str, Any] = {"model": request.model, "messages": messages, "max_tokens": request.max_tokens}
-        if self.config.options.get("use_max_completion_tokens"):
+        if self.prefer_max_completion_tokens or self.config.options.get("use_max_completion_tokens"):
             payload["max_completion_tokens"] = payload.pop("max_tokens")
         if request.temperature is not None and not self.config.options.get("omit_temperature"):
             payload["temperature"] = request.temperature
@@ -63,12 +66,27 @@ class OpenAIProvider(BaseProvider):
         return payload
 
     # -- interface -------------------------------------------------------------
+    def _post_chat(self, request: LLMRequest) -> dict[str, Any]:
+        payload = self._payload(request)
+        try:
+            return request_json(
+                "POST", self._chat_url(request.model), self.display_name,
+                headers=self._headers(), json=payload, params=self._params(),
+                timeout=request.timeout_seconds,
+            )
+        except ProviderError as exc:
+            # Some models (e.g. reasoning models) only accept the default temperature.
+            if exc.status_code == 400 and "temperature" in str(exc) and "temperature" in payload:
+                payload.pop("temperature")
+                return request_json(
+                    "POST", self._chat_url(request.model), self.display_name,
+                    headers=self._headers(), json=payload, params=self._params(),
+                    timeout=request.timeout_seconds,
+                )
+            raise
+
     def complete(self, request: LLMRequest) -> LLMResponse:
-        data = request_json(
-            "POST", self._chat_url(request.model), self.display_name,
-            headers=self._headers(), json=self._payload(request), params=self._params(),
-            timeout=request.timeout_seconds,
-        )
+        data = self._post_chat(request)
         try:
             choice = data["choices"][0]
         except (KeyError, IndexError) as exc:
@@ -125,6 +143,7 @@ class OpenAIProvider(BaseProvider):
 class OpenAICompatibleProvider(OpenAIProvider):
     """Any server exposing the OpenAI Chat Completions API (vLLM, LM Studio, LiteLLM, ...)."""
 
+    prefer_max_completion_tokens = False
     provider_type = "openai_compatible"
     display_name = "OpenAI-compatible"
     default_base_url = None
@@ -143,6 +162,7 @@ class OpenAICompatibleProvider(OpenAIProvider):
 
 
 class GroqProvider(OpenAIProvider):
+    prefer_max_completion_tokens = False
     provider_type = "groq"
     display_name = "Groq"
     default_base_url = "https://api.groq.com/openai/v1"
@@ -151,6 +171,7 @@ class GroqProvider(OpenAIProvider):
 class AzureOpenAIProvider(OpenAIProvider):
     """Azure OpenAI: base_url is the resource endpoint, model is the deployment name."""
 
+    prefer_max_completion_tokens = False
     provider_type = "azure_openai"
     display_name = "Azure OpenAI"
     default_base_url = None
