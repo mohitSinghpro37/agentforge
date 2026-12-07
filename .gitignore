@@ -1,0 +1,21 @@
+# runtime data (database, encrypted credentials key, workspaces, uploads)
+data/
+*.db
+*.sqlite3
+secret.key
+.env
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+# node
+node_modules/
+frontend/dist/
+coverage/
+# os/editor
+.DS_Store
+.idea/
+.vscode/
