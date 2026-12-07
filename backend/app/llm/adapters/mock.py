@@ -336,7 +336,8 @@ class MockProvider(BaseProvider):
     provider_type = "mock"
     display_name = "Mock (demo / tests)"
     requires_api_key = False
-    capabilities = ProviderCapabilities(streaming=False, tool_calling=False, json_mode=True, list_models=True, local=True)
+    capabilities = ProviderCapabilities(streaming=False, tool_calling=False, json_mode=True, list_models=True, local=True,
+                                        usage_reporting=False)  # token counts are estimates
     suggested_models = ["mock-deterministic"]
 
     def complete(self, request: LLMRequest) -> LLMResponse:

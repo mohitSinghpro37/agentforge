@@ -195,3 +195,16 @@ def test_path_traversal_in_file_api(client) -> None:  # type: ignore[no-untyped-
     proj = _project(client, "Files")
     r = client.get(f"/api/projects/{proj['id']}/files/content", params={"path": "../../etc/passwd"})
     assert r.status_code in (400, 403, 404)
+
+
+def test_builtin_agents_follow_default_provider(client) -> None:  # type: ignore[no-untyped-def]
+    agents = [a for a in client.get("/api/agents").json() if a["is_builtin"]]
+    assert agents and all(a["provider_id"] is None and a["model_name"] is None for a in agents)
+
+
+def test_sample_project_is_pinned_to_mock(client) -> None:  # type: ignore[no-untyped-def]
+    p = client.post("/api/settings/sample-project").json()
+    rows = client.get(f"/api/projects/{p['id']}/agents").json()
+    mock = next(x for x in client.get("/api/providers").json()["providers"] if x["provider_type"] == "mock")
+    assigned = [r for r in rows if r["assigned"]]
+    assert assigned and all(r["override"] and r["override"]["provider_id"] == mock["id"] for r in assigned)

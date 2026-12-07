@@ -43,7 +43,7 @@ def provider_to_dict(row: LLMProvider) -> dict[str, Any]:
     }
 
 
-def save_provider(db: Session, row: LLMProvider | None, data: dict[str, Any]) -> LLMProvider:
+def save_provider(db: Session, row: LLMProvider | None, data: dict[str, Any], *, actor_type: str = "user") -> LLMProvider:
     ptype = data.get("provider_type") or (row.provider_type if row else None)
     if ptype not in PROVIDER_CLASSES:
         raise ProviderConfigError(f"Unknown provider type '{ptype}'")
@@ -69,7 +69,7 @@ def save_provider(db: Session, row: LLMProvider | None, data: dict[str, Any]) ->
         if not db.scalars(select(ModelConfiguration).where(ModelConfiguration.provider_id == row.id,
                                                            ModelConfiguration.model_name == model)).first():
             db.add(ModelConfiguration(provider_id=row.id, model_name=model, input_price_per_mtok=inp, output_price_per_mtok=out))
-    audit(db, "provider.created" if created else "provider.updated", actor_type="user", target_type="provider", target_id=row.id,
+    audit(db, "provider.created" if created else "provider.updated", actor_type=actor_type, target_type="provider", target_id=row.id,
           detail={"name": row.name, "type": ptype, "api_key_changed": bool(data.get("api_key"))})
     return row
 

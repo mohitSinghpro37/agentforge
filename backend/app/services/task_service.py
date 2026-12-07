@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.enums import TERMINAL_TASK_STATUSES, TaskStatus
+from app.core.enums import TERMINAL_TASK_STATUSES, ProjectStatus, TaskStatus, TaskType
 from app.core.events import event_bus
 from app.models.base import utcnow
 from app.models.task import Task, TaskDependency, TaskEvent
@@ -144,7 +144,18 @@ def task_stats(db: Session, project_id: str | None = None) -> dict[str, int]:
 
 
 def project_progress(db: Session, project_id: str) -> int:
-    stats = task_stats(db, project_id)
+    """Share of completed delivery tasks. Requirement analysis is a prerequisite, not delivery progress,
+    so a project that has only been analyzed reports 0% rather than 100%."""
+    from app.models.project import Project
+
+    project = db.get(Project, project_id)
+    if project is not None and project.status == ProjectStatus.COMPLETED:
+        return 100
+    rows = db.execute(
+        select(Task.status, func.count()).where(Task.project_id == project_id, Task.task_type != TaskType.REQUIREMENT_ANALYSIS)
+        .group_by(Task.status)
+    ).all()
+    stats = dict(rows)
     total = sum(c for s, c in stats.items() if s != TaskStatus.CANCELLED)
     return round(100 * stats.get(TaskStatus.COMPLETED, 0) / total) if total else 0
 

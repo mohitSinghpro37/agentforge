@@ -18,7 +18,7 @@ from app.execution.engine import engine
 from app.execution.workspace_manager import Workspace, validate_workspace_root
 from app.models.agent import Agent, AgentAssignment, AgentConfiguration
 from app.models.execution import AgentExecution
-from app.models.project import Project, ProjectVersion, default_project_settings
+from app.models.project import AppSetting, Project, ProjectVersion, default_project_settings
 from app.models.requirement import RequirementDocument
 from app.models.task import Task
 from app.services.audit_service import audit
@@ -39,6 +39,15 @@ def snapshot(db: Session, project: Project, note: str) -> None:
         "name": project.name, "description": project.description, "tech_stack": project.tech_stack,
         "settings": project.settings, "workspace_path": project.workspace_path, "status": project.status,
     }))
+
+
+def _stored_default_settings(db: Session) -> dict[str, Any]:
+    """User-defined defaults for new projects (Settings screen), restricted to known keys."""
+    row = db.get(AppSetting, "default_project_settings")
+    known = default_project_settings()
+    if row is None or not isinstance(row.value, dict):
+        return {}
+    return {k: v for k, v in row.value.items() if k in known and isinstance(v, type(known[k]))}
 
 
 def create_project(
@@ -64,7 +73,8 @@ def create_project(
     root.mkdir(parents=True, exist_ok=True)
     project = Project(
         name=name, description=description, tech_stack=tech_stack, workspace_path=str(root),
-        existing_repository=existing_repository, settings={**default_project_settings(), **(settings or {})},
+        existing_repository=existing_repository,
+        settings={**default_project_settings(), **_stored_default_settings(db), **(settings or {})},
         status=ProjectStatus.DRAFT, is_sample=is_sample,
     )
     db.add(project)

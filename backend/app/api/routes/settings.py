@@ -17,7 +17,7 @@ from app.services.bootstrap import create_sample_project
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
-EDITABLE = {"ui_theme", "default_project_settings", "notifications"}
+EDITABLE = {"default_project_settings"}
 
 
 @router.get("")
