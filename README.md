@@ -121,7 +121,9 @@ cd backend && python run.py
 1. **Configure a provider** under *LLM providers*.
    - **Anthropic**: paste an API key (stored encrypted), or set `ANTHROPIC_API_KEY` before the
      first start and a provider that reads it is created automatically.
-   - **Claude Code CLI**: install and log in to `claude`; no key is stored in AgentForge.
+   - **Claude Code CLI**: install Claude Code and sign in to `claude` with your Claude
+     subscription (or an API key); no key is stored in AgentForge. Usage counts against your
+     plan's limits.
    - **Ollama**: no key needed; set the base URL if it is not `http://localhost:11434`.
 
    Click **Test** to verify the connection, then **Make default**. Agents without their own

@@ -194,7 +194,7 @@ vendor SDK.
 | Adapter | Transport | Notes |
 |---|---|---|
 | `anthropic` | Official `anthropic` SDK, streaming | Adaptive thinking; optional `effort`; server-side refusal fallback for models that support it; no temperature unless explicitly enabled |
-| `claude_code_cli` | `claude -p --output-format json` subprocess | Uses the CLI's own login. Tools are disabled (`--allowedTools ""`), so it only produces text. Reports cost from the CLI. |
+| `claude_code_cli` | `claude -p --output-format json` subprocess | Uses the CLI's own login (Claude subscription or API key). Built-in tools are disabled (`--tools=`), so it only produces text. The system prompt goes through a temporary file and the conversation through stdin, so long prompts work on Windows too. **Test** sends one tiny request to confirm the sign-in. Reports the CLI's cost figure, which is notional on a subscription. |
 | `openai` | Chat Completions over HTTP | Optional `max_completion_tokens` for reasoning models |
 | `azure_openai` | Azure deployments, `api-key` header, `api-version` | Model→deployment mapping |
 | `groq` | OpenAI-compatible | |
